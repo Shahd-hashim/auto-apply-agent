@@ -1,0 +1,115 @@
+{
+  "full_name": "Alex Rivera",
+  "email": "alex.rivera@university.edu",
+  "phone": "+1 (555) 234-5678",
+  "location": "San Francisco, CA",
+  "linkedin": "https://linkedin.com/in/alex-rivera-swe",
+  "github": "https://github.com/alexrivera-dev",
+  "portfolio": "https://alexrivera.dev",
+  "summary": "Computer Science undergraduate specializing in AI/ML systems and backend engineering. Experienced in building production RAG pipelines, fine-tuned NLP models, and low-latency distributed APIs.",
+  "target_tracks": [
+    "AI / ML / Data Science",
+    "Backend SWE"
+  ],
+  "education": [
+    {
+      "institution": "State University of Technology",
+      "degree": "B.S. in Computer Science (Minor in Applied Mathematics)",
+      "location": "San Jose, CA",
+      "graduation": "Expected May 2027",
+      "gpa": "3.86 / 4.00",
+      "coursework": [
+        "Machine Learning",
+        "Deep Learning",
+        "Distributed Systems",
+        "Database Internals",
+        "Algorithms & Data Structures",
+        "Operating Systems"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "category": "Languages",
+      "items": ["Python", "Go", "SQL", "TypeScript", "C++"]
+    },
+    {
+      "category": "AI / ML & Data",
+      "items": ["PyTorch", "scikit-learn", "Hugging Face", "LangGraph", "FAISS", "Pandas", "NumPy"]
+    },
+    {
+      "category": "Backend & Infrastructure",
+      "items": ["FastAPI", "PostgreSQL", "Redis", "Docker", "Kubernetes", "Kafka", "gRPC", "Git"]
+    }
+  ],
+  "experience": [
+    {
+      "company": "Campus AI Research Lab",
+      "role": "Undergraduate Machine Learning Researcher",
+      "location": "San Jose, CA",
+      "dates": "May 2025 - Present",
+      "bullets": [
+        "Built a hybrid dense-sparse retrieval pipeline using FAISS and BM25 across 120K academic papers, improving top-5 recall by 18% over baseline embeddings.",
+        "Fine-tuned a quantized Llama-3 8B classifier with LoRA on 25K annotated abstracts using PyTorch, achieving 0.91 F1 score while cutting GPU inference memory by 42%.",
+        "Automated experiment tracking and evaluation benchmarks with Python and Weights & Biases, reducing model iteration cycles from 2 days to 4 hours."
+      ]
+    },
+    {
+      "company": "FinPulse Cloud",
+      "role": "Software Engineering Intern (Backend)",
+      "location": "Remote",
+      "dates": "May 2024 - Aug 2024",
+      "bullets": [
+        "Designed and shipped 6 idempotent REST endpoints in FastAPI and PostgreSQL handling 1,200+ webhook events per minute with p95 latency under 35ms.",
+        "Implemented Redis-backed rate limiting and dead-letter retry queues, reducing failed asynchronous webhook deliveries by 64%.",
+        "Added integration tests with pytest and Docker Compose, raising backend service test coverage from 58% to 89%."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "VectorForge — Distributed Semantic Search Engine",
+      "tech_stack": ["Python", "FastAPI", "PyTorch", "FAISS", "Redis", "Docker"],
+      "dates": "Jan 2025 - Mar 2025",
+      "link": "https://github.com/alexrivera-dev/vectorforge",
+      "bullets": [
+        "Engineered a sharded vector search service supporting sub-25ms approximate nearest-neighbor queries over 500K document embeddings.",
+        "Added Redis query caching and batch embedding workers, increasing sustained throughput by 3.4x under Locust load tests."
+      ]
+    },
+    {
+      "name": "CodeReview Copilot — Multi-Agent PR Analyzer",
+      "tech_stack": ["Python", "Google Gemini API", "GitHub Webhooks", "SQLite"],
+      "dates": "Oct 2024 - Dec 2024",
+      "link": "https://github.com/alexrivera-dev/codereview-copilot",
+      "bullets": [
+        "Built an event-driven GitHub PR reviewer that parses AST diffs and runs structured LLM checks for security and N+1 query regressions.",
+        "Reduced false-positive lint comments by 45% through deterministic static pre-filtering before model inference."
+      ]
+    },
+    {
+      "name": "StreamLedger — High-Throughput Event Ingestion API",
+      "tech_stack": ["Go", "Kafka", "PostgreSQL", "gRPC", "Prometheus"],
+      "dates": "Jun 2024 - Sep 2024",
+      "link": "https://github.com/alexrivera-dev/streamledger",
+      "bullets": [
+        "Implemented a gRPC ingestion gateway and Kafka consumer workers persisting 15,000 events/sec into partitioned PostgreSQL tables.",
+        "Instrumented Prometheus latency histograms and graceful shutdown hooks for zero-data-loss rolling restarts."
+      ]
+    },
+    {
+      "name": "ChurnSight — Real-Time Feature Store & Predictor",
+      "tech_stack": ["Python", "scikit-learn", "XGBoost", "FastAPI", "PostgreSQL"],
+      "dates": "Feb 2024 - Apr 2024",
+      "link": "https://github.com/alexrivera-dev/churnsight",
+      "bullets": [
+        "Trained an XGBoost retention model (0.87 ROC-AUC) with SHAP explainability and deployed real-time scoring via FastAPI.",
+        "Built data drift monitoring checks comparing production feature distributions against training baselines."
+      ]
+    }
+  ],
+  "certifications": [
+    "AWS Certified Cloud Practitioner",
+    "DeepLearning.AI Machine Learning Specialization"
+  ]
+}

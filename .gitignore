@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+data/applications.db
+data/master_profile.json
+data/resumes/*.pdf
+.pytest_cache/
