@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ resume.full_name }} — Resume</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 0.42in 0.48in;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #111827;
+      font-family: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+      font-size: 9.7pt;
+      line-height: 1.32;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .page {
+      max-width: 8.5in;
+      margin: 0 auto;
+    }
+
+    @media screen {
+      body {
+        background: #f3f4f6;
+        padding: 16px;
+      }
+      .page {
+        background: #ffffff;
+        padding: 0.42in 0.48in;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+      }
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 18pt;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: #0f172a;
+    }
+
+    .headline {
+      margin-top: 2px;
+      font-size: 9.4pt;
+      color: #374151;
+      font-weight: 500;
+    }
+
+    .contact {
+      margin-top: 4px;
+      font-size: 8.8pt;
+      color: #1f2937;
+    }
+
+    .contact a {
+      color: #1d4ed8;
+      text-decoration: none;
+    }
+
+    .contact span.sep {
+      margin: 0 5px;
+      color: #9ca3af;
+    }
+
+    section {
+      margin-top: 9px;
+    }
+
+    h2 {
+      margin: 0 0 4px 0;
+      font-size: 10.2pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #0f172a;
+      border-bottom: 1.2px solid #1f2937;
+      padding-bottom: 2px;
+    }
+
+    .entry {
+      margin-bottom: 6px;
+    }
+
+    .entry:last-child {
+      margin-bottom: 0;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .primary {
+      font-weight: 700;
+      font-size: 9.8pt;
+      color: #111827;
+    }
+
+    .secondary {
+      font-style: italic;
+      color: #374151;
+      font-size: 9.3pt;
+    }
+
+    .meta-right {
+      font-size: 9pt;
+      color: #374151;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .tech-inline {
+      font-weight: 400;
+      font-style: italic;
+      color: #374151;
+      font-size: 9pt;
+    }
+
+    .project-link {
+      font-weight: 400;
+      font-size: 8.5pt;
+      color: #1d4ed8;
+      text-decoration: none;
+      margin-left: 6px;
+    }
+
+    ul.bullets {
+      margin: 2px 0 0 0;
+      padding-left: 16px;
+    }
+
+    ul.bullets li {
+      margin-bottom: 2px;
+    }
+
+    .skills-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .skills-list li {
+      margin-bottom: 2px;
+    }
+
+    .coursework {
+      margin-top: 2px;
+      font-size: 9pt;
+      color: #374151;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>{{ resume.full_name }}</h1>
+      {% if resume.headline %}
+      <div class="headline">{{ resume.headline }}</div>
+      {% endif %}
+      <div class="contact">
+        {% set contact_parts = [] %}
+        {% if resume.location %}{% set _ = contact_parts.append(resume.location) %}{% endif %}
+        {% if resume.phone %}{% set _ = contact_parts.append(resume.phone) %}{% endif %}
+        {% if resume.email %}{% set _ = contact_parts.append('<a href="mailto:' ~ resume.email ~ '">' ~ resume.email ~ '</a>') %}{% endif %}
+        {% if resume.linkedin %}{% set _ = contact_parts.append('<a href="' ~ resume.linkedin ~ '">LinkedIn</a>') %}{% endif %}
+        {% if resume.github %}{% set _ = contact_parts.append('<a href="' ~ resume.github ~ '">GitHub</a>') %}{% endif %}
+        {% if resume.portfolio %}{% set _ = contact_parts.append('<a href="' ~ resume.portfolio ~ '">Portfolio</a>') %}{% endif %}
+        {{ contact_parts | join(' <span class="sep">|</span> ') | safe }}
+      </div>
+    </header>
+
+    {% if resume.education %}
+    <section>
+      <h2>Education</h2>
+      {% for edu in resume.education %}
+      <div class="entry">
+        <div class="row">
+          <div class="primary">{{ edu.institution }}</div>
+          <div class="meta-right">{{ edu.location }}</div>
+        </div>
+        <div class="row">
+          <div class="secondary">
+            {{ edu.degree }}{% if edu.gpa %} — GPA: {{ edu.gpa }}{% endif %}
+          </div>
+          <div class="meta-right">{{ edu.graduation }}</div>
+        </div>
+        {% if edu.coursework %}
+        <div class="coursework">
+          <strong>Relevant Coursework:</strong> {{ edu.coursework | join(', ') }}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if resume.skills %}
+    <section>
+      <h2>Technical Skills</h2>
+      <ul class="skills-list">
+        {% for cat in resume.skills %}
+        {% if cat.items %}
+        <li><strong>{{ cat.category }}:</strong> {{ cat.items | join(', ') }}</li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if resume.experience %}
+    <section>
+      <h2>Experience</h2>
+      {% for exp in resume.experience %}
+      <div class="entry">
+        <div class="row">
+          <div class="primary">{{ exp.role }} <span style="font-weight: 400;">— {{ exp.company }}</span></div>
+          <div class="meta-right">{{ exp.dates }}</div>
+        </div>
+        {% if exp.location %}
+        <div class="secondary">{{ exp.location }}</div>
+        {% endif %}
+        {% if exp.bullets %}
+        <ul class="bullets">
+          {% for bullet in exp.bullets %}
+          <li>{{ bullet }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if resume.projects %}
+    <section>
+      <h2>Projects</h2>
+      {% for proj in resume.projects %}
+      <div class="entry">
+        <div class="row">
+          <div class="primary">
+            {{ proj.name }}
+            {% if proj.tech_stack %}
+            <span class="tech-inline"> | {{ proj.tech_stack | join(', ') }}</span>
+            {% endif %}
+            {% if proj.link %}
+            <a class="project-link" href="{{ proj.link }}">[Link]</a>
+            {% endif %}
+          </div>
+          <div class="meta-right">{{ proj.dates }}</div>
+        </div>
+        {% if proj.bullets %}
+        <ul class="bullets">
+          {% for bullet in proj.bullets %}
+          <li>{{ bullet }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+</body>
+</html>
