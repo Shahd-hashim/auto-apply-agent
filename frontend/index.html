@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InternApply AI — Internship Copilot</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">IA</div>
+        <div>
+          <h1>InternApply AI</h1>
+          <p class="subtitle">AI/ML &amp; Backend SWE Internship Copilot</p>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="tailor" role="tab" aria-selected="true">
+          Tailor &amp; Apply
+        </button>
+        <button class="tab-btn" data-tab="profile" role="tab" aria-selected="false">
+          Master Profile
+        </button>
+        <button class="tab-btn" data-tab="tracker" role="tab" aria-selected="false">
+          Application Tracker <span id="tracker-count-pill" class="count-pill">0</span>
+        </button>
+      </nav>
+
+      <div id="api-status-badge" class="status-badge status-warn">
+        Checking API...
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: TAILOR & APPLY -->
+    <section id="tab-tailor" class="tab-panel active">
+      <div class="tailor-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>Target Internship</h2>
+            <span class="muted small">Tailors from your truthful Master Profile</span>
+          </div>
+
+          <form id="tailor-form" class="stack">
+            <div class="two-col">
+              <label class="field">
+                <span>Company *</span>
+                <input id="input-company" type="text" placeholder="e.g. Stripe, Anthropic, Databricks" required />
+              </label>
+              <label class="field">
+                <span>Role Title *</span>
+                <input id="input-role" type="text" placeholder="e.g. ML Engineering Intern" required />
+              </label>
+            </div>
+
+            <div class="two-col">
+              <label class="field">
+                <span>Focus Track</span>
+                <select id="input-track">
+                  <option value="auto">Auto-detect from JD</option>
+                  <option value="AI / ML / Data Science">AI / ML / Data Science</option>
+                  <option value="Backend SWE">Backend SWE</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Job Posting URL (optional)</span>
+                <div class="inline-group">
+                  <input id="input-url" type="url" placeholder="https://jobs.lever.co/..." />
+                  <button type="button" id="btn-fetch-jd" class="btn btn-secondary">Fetch JD</button>
+                </div>
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Job Description *</span>
+              <textarea id="input-jd" rows="11" placeholder="Paste the full internship description, responsibilities, and preferred qualifications here..." required></textarea>
+            </label>
+
+            <label class="checkbox-row">
+              <input id="input-demo-mode" type="checkbox" />
+              <span>Demo Mode (offline keyword-overlap tailoring — test without Gemini API key)</span>
+            </label>
+
+            <div class="actions-row">
+              <button type="submit" id="btn-tailor" class="btn btn-primary btn-lg">
+                Tailor Resume &amp; Generate PDF
+              </button>
+              <button type="button" id="btn-load-sample-jd" class="btn btn-ghost">
+                Load Sample JD
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card" id="result-panel">
+          <div id="result-empty" class="empty-state">
+            <div class="empty-icon">✦</div>
+            <h3>Ready to Tailor Your Application</h3>
+            <p>
+              Paste an internship posting on the left and click
+              <strong>Tailor Resume &amp; Generate PDF</strong>. You'll get an ATS match score,
+              skill gap check, 1-page tailored PDF preview, and draft screening answers.
+            </p>
+          </div>
+
+          <div id="result-content" class="hidden stack">
+            <div class="result-top">
+              <div>
+                <div class="result-kicker" id="res-track-badge">Track</div>
+                <h2 id="res-title">Company — Role</h2>
+                <p id="res-reasoning" class="muted small"></p>
+              </div>
+              <div class="score-box">
+                <div class="score-value" id="res-score">--%</div>
+                <div class="score-label">ATS Match</div>
+              </div>
+            </div>
+
+            <div class="score-bar-track">
+              <div id="res-score-bar" class="score-bar-fill" style="width: 0%"></div>
+            </div>
+
+            <div class="result-actions">
+              <a id="btn-download-pdf" class="btn btn-primary" href="#" target="_blank" rel="noopener">
+                Download Tailored PDF
+              </a>
+              <button id="btn-mark-applied" type="button" class="btn btn-emerald">
+                Mark as Applied
+              </button>
+              <button id="btn-open-preview-tab" type="button" class="btn btn-secondary">
+                Open Full Preview
+              </button>
+            </div>
+
+            <div class="two-col">
+              <div class="subcard">
+                <h4>Matched Skills</h4>
+                <div id="res-matched-skills" class="pill-wrap"></div>
+              </div>
+              <div class="subcard">
+                <h4>Missing / To Highlight</h4>
+                <div id="res-missing-skills" class="pill-wrap"></div>
+              </div>
+            </div>
+
+            <div class="subcard">
+              <h4>Why These Changes</h4>
+              <ul id="res-notes" class="notes-list"></ul>
+            </div>
+
+            <div class="subcard">
+              <div class="subcard-head">
+                <h4>Tailored Resume Preview (1-Page ATS)</h4>
+                <span class="muted small">Compiled cleanly to PDF</span>
+              </div>
+              <iframe id="resume-preview-frame" title="Tailored Resume Preview" class="preview-frame"></iframe>
+            </div>
+
+            <div class="subcard">
+              <div class="subcard-head">
+                <h4>Draft Cover Note</h4>
+                <button type="button" id="btn-copy-cover" class="btn btn-ghost btn-sm">Copy</button>
+              </div>
+              <pre id="res-cover-note" class="copy-block"></pre>
+            </div>
+
+            <div class="subcard">
+              <h4>Screening Q&amp;A Drafts</h4>
+              <div id="res-qa-list" class="qa-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MASTER PROFILE -->
+    <section id="tab-profile" class="tab-panel">
+      <div class="stack">
+        <div class="card profile-banner">
+          <div>
+            <h2>Master Profile (Truthful Source of Truth)</h2>
+            <p class="muted small">
+              Upload your current CV so Gemini structures it automatically, or edit your real education,
+              projects, and experiences below. Tailored resumes never invent facts outside this profile.
+            </p>
+          </div>
+          <div class="banner-actions">
+            <label class="btn btn-secondary upload-btn">
+              <input id="cv-file-input" type="file" accept=".pdf,.txt,.md" hidden />
+              Import Current CV (.pdf / .txt)
+            </label>
+            <button type="button" id="btn-toggle-json" class="btn btn-ghost">Switch to JSON Editor</button>
+            <button type="button" id="btn-save-profile" class="btn btn-primary">Save Profile</button>
+          </div>
+        </div>
+
+        <div id="sample-profile-alert" class="alert hidden">
+          You are currently viewing the sample student profile. Import your CV or edit and save your own details!
+        </div>
+
+        <div id="profile-form-view" class="stack">
+          <div class="card stack">
+            <h3>Personal &amp; Links</h3>
+            <div class="three-col">
+              <label class="field"><span>Full Name</span><input id="prof-name" type="text" /></label>
+              <label class="field"><span>Email</span><input id="prof-email" type="email" /></label>
+              <label class="field"><span>Phone</span><input id="prof-phone" type="text" /></label>
+              <label class="field"><span>Location</span><input id="prof-location" type="text" /></label>
+              <label class="field"><span>LinkedIn URL</span><input id="prof-linkedin" type="url" /></label>
+              <label class="field"><span>GitHub URL</span><input id="prof-github" type="url" /></label>
+            </div>
+            <div class="two-col">
+              <label class="field"><span>Portfolio URL</span><input id="prof-portfolio" type="url" /></label>
+              <label class="field"><span>Target Tracks (comma-separated)</span><input id="prof-tracks" type="text" /></label>
+            </div>
+            <label class="field">
+              <span>Summary</span>
+              <textarea id="prof-summary" rows="2"></textarea>
+            </label>
+          </div>
+
+          <div class="card stack">
+            <div class="subcard-head">
+              <h3>Education</h3>
+              <button type="button" id="btn-add-edu" class="btn btn-secondary btn-sm">+ Add Education</button>
+            </div>
+            <div id="edu-list" class="stack"></div>
+          </div>
+
+          <div class="card stack">
+            <div class="subcard-head">
+              <h3>Technical Skills</h3>
+              <button type="button" id="btn-add-skill" class="btn btn-secondary btn-sm">+ Add Category</button>
+            </div>
+            <div id="skills-list" class="stack"></div>
+          </div>
+
+          <div class="card stack">
+            <div class="subcard-head">
+              <h3>Experience</h3>
+              <button type="button" id="btn-add-exp" class="btn btn-secondary btn-sm">+ Add Experience</button>
+            </div>
+            <div id="exp-list" class="stack"></div>
+          </div>
+
+          <div class="card stack">
+            <div class="subcard-head">
+              <h3>Projects</h3>
+              <button type="button" id="btn-add-proj" class="btn btn-secondary btn-sm">+ Add Project</button>
+            </div>
+            <div id="proj-list" class="stack"></div>
+          </div>
+        </div>
+
+        <div id="profile-json-view" class="card stack hidden">
+          <div class="subcard-head">
+            <h3>Raw Master Profile JSON</h3>
+            <span class="muted small">Direct JSON editing (validated by Pydantic on save)</span>
+          </div>
+          <textarea id="prof-json-textarea" rows="26" class="mono-area"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: APPLICATION TRACKER -->
+    <section id="tab-tracker" class="tab-panel">
+      <div class="stack">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Tailored</span>
+            <strong id="stat-total" class="stat-val">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Drafts</span>
+            <strong id="stat-draft" class="stat-val">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Applied</span>
+            <strong id="stat-applied" class="stat-val">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Interviews</span>
+            <strong id="stat-interview" class="stat-val">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Avg Match Score</span>
+            <strong id="stat-avg" class="stat-val">--%</strong>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="tracker-controls">
+            <input id="tracker-search" type="search" placeholder="Search company, role, or notes..." />
+            <div class="filter-pills" id="tracker-filters">
+              <button class="pill-btn active" data-status="all">All</button>
+              <button class="pill-btn" data-status="draft">Draft</button>
+              <button class="pill-btn" data-status="applied">Applied</button>
+              <button class="pill-btn" data-status="interview">Interview</button>
+              <button class="pill-btn" data-status="offer">Offer</button>
+              <button class="pill-btn" data-status="rejected">Rejected</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="tracker-table">
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Role</th>
+                  <th>Track</th>
+                  <th>Match</th>
+                  <th>Status</th>
+                  <th>Date</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="tracker-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
