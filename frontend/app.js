@@ -6,6 +6,13 @@ const state = {
   applications: [],
   trackerFilter: "all",
   trackerSearch: "",
+  discoveryConfig: null,
+  feedJobs: [],
+  feedRegion: "all",
+  feedTrack: "all",
+  feedStatus: "active",
+  feedSearch: "",
+  activeModalJobId: null,
 };
 
 const SAMPLE_JD = `Stripe — Machine Learning & Backend Engineering Intern (Summer 2027)
@@ -490,6 +497,8 @@ function wireEvents() {
       if (btn.dataset.tab === "tracker") {
         loadApplications();
         refreshStats();
+      } else if (btn.dataset.tab === "feed") {
+        loadDiscoveryJobs();
       }
     });
   });
@@ -685,12 +694,690 @@ function wireEvents() {
     });
     loadApplications();
   });
+
+  // --- Stage 2: Job Feed events ---
+  $("btn-toggle-sources").addEventListener("click", () => {
+    $("feed-sources-panel").classList.toggle("hidden");
+  });
+
+  $("btn-save-sources").addEventListener("click", saveDiscoveryConfig);
+
+  $("btn-add-wl").addEventListener("click", () => {
+    if (!state.discoveryConfig) return;
+    const provider = $("wl-provider").value;
+    const name = $("wl-name").value.trim();
+    const slug = $("wl-slug").value.trim().toLowerCase();
+    const region_hint = $("wl-region").value.trim();
+    if (!name || !slug) {
+      showToast("Enter both company name and ATS board slug.", true);
+      return;
+    }
+    state.discoveryConfig.watchlist.push({ provider, name, slug, region_hint, enabled: true });
+    $("wl-name").value = "";
+    $("wl-slug").value = "";
+    $("wl-region").value = "";
+    renderWatchlistChips();
+    showToast(`Added ${name} — click Save Sources & Watchlist to keep it.`);
+  });
+
+  $("btn-add-gh-repo").addEventListener("click", () => {
+    if (!state.discoveryConfig) return;
+    const name = $("gh-repo-name").value.trim();
+    const raw_url = $("gh-repo-url").value.trim();
+    const region_hint = $("gh-repo-region").value.trim();
+    if (!name || !raw_url.startsWith("http")) {
+      showToast("Enter a repo name and valid raw README.md URL.", true);
+      return;
+    }
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40) || "custom_repo";
+    state.discoveryConfig.github_repos = state.discoveryConfig.github_repos || [];
+    state.discoveryConfig.github_repos.push({ id, name, raw_url, region_hint, default_track: "", enabled: true });
+    $("gh-repo-name").value = "";
+    $("gh-repo-url").value = "";
+    $("gh-repo-region").value = "";
+    renderGithubRepoChips();
+    showToast(`Added ${name} — click Save Sources & Watchlist to keep it.`);
+  });
+
+  $("btn-sync-feed").addEventListener("click", syncFeed);
+  $("btn-verify-links").addEventListener("click", verifyFeedLinks);
+  $("btn-deep-score").addEventListener("click", deepScoreFeed);
+
+  $("btn-close-job-modal").addEventListener("click", closeJobDetailModal);
+  $("job-detail-modal").addEventListener("click", (e) => {
+    if (e.target === $("job-detail-modal")) closeJobDetailModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("job-detail-modal").classList.contains("hidden")) {
+      closeJobDetailModal();
+    }
+  });
+  $("btn-modal-fetch-jd").addEventListener("click", fetchModalJobDetails);
+
+  $("feed-search").addEventListener("input", (e) => {
+    state.feedSearch = e.target.value;
+    loadDiscoveryJobs();
+  });
+
+  $("feed-track").addEventListener("change", (e) => {
+    state.feedTrack = e.target.value;
+    loadDiscoveryJobs();
+  });
+
+  $("feed-region-filters").addEventListener("click", (e) => {
+    const btn = e.target.closest(".pill-btn");
+    if (!btn) return;
+    state.feedRegion = btn.dataset.region;
+    document.querySelectorAll("#feed-region-filters .pill-btn").forEach((el) => {
+      el.classList.toggle("active", el === btn);
+    });
+    loadDiscoveryJobs();
+  });
+
+  $("feed-status-filters").addEventListener("click", (e) => {
+    const btn = e.target.closest(".pill-btn");
+    if (!btn) return;
+    state.feedStatus = btn.dataset.status;
+    document.querySelectorAll("#feed-status-filters .pill-btn").forEach((el) => {
+      el.classList.toggle("active", el === btn);
+    });
+    loadDiscoveryJobs();
+  });
+}
+
+// --- Stage 2: Discovery Feed Logic ---
+
+async function loadDiscoveryConfig() {
+  const cfg = await apiFetch("/api/discovery/config");
+  state.discoveryConfig = cfg;
+  $("cfg-simplify").checked = Boolean(cfg.enable_simplify);
+  $("cfg-remotive").checked = Boolean(cfg.enable_remotive);
+  $("cfg-arbeitnow").checked = Boolean(cfg.enable_arbeitnow);
+  $("cfg-watchlist").checked = Boolean(cfg.enable_watchlist);
+  $("cfg-github-repos").checked = cfg.enable_github_repos !== false;
+  $("cfg-include-all").checked = Boolean(cfg.include_all_regions);
+  $("cfg-intern-only").checked = Boolean(cfg.internship_only);
+  renderWatchlistChips();
+  renderGithubRepoChips();
+}
+
+function renderGithubRepoChips() {
+  const root = $("gh-repo-list");
+  root.innerHTML = "";
+  const list = state.discoveryConfig?.github_repos || [];
+  list.forEach((repo, idx) => {
+    const chip = document.createElement("div");
+    chip.className = "wl-chip";
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = repo.enabled !== false;
+    toggle.onchange = () => (repo.enabled = toggle.checked);
+    const label = document.createElement("span");
+    label.textContent = `${repo.name}${repo.region_hint ? " · " + repo.region_hint : ""}`;
+    const rm = document.createElement("button");
+    rm.type = "button";
+    rm.textContent = "×";
+    rm.title = "Remove repo feed";
+    rm.onclick = () => {
+      state.discoveryConfig.github_repos.splice(idx, 1);
+      renderGithubRepoChips();
+    };
+    chip.append(toggle, label, rm);
+    root.appendChild(chip);
+  });
+}
+
+function renderWatchlistChips() {
+  const root = $("wl-list");
+  root.innerHTML = "";
+  const list = state.discoveryConfig?.watchlist || [];
+  list.forEach((item, idx) => {
+    const chip = document.createElement("div");
+    chip.className = "wl-chip";
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = item.enabled !== false;
+    toggle.onchange = () => (item.enabled = toggle.checked);
+    const label = document.createElement("span");
+    label.textContent = `${item.name} (${item.provider}:${item.slug})${item.region_hint ? " · " + item.region_hint : ""}`;
+    const rm = document.createElement("button");
+    rm.type = "button";
+    rm.textContent = "×";
+    rm.title = "Remove company";
+    rm.onclick = () => {
+      state.discoveryConfig.watchlist.splice(idx, 1);
+      renderWatchlistChips();
+    };
+    chip.append(toggle, label, rm);
+    root.appendChild(chip);
+  });
+}
+
+async function saveDiscoveryConfig() {
+  if (!state.discoveryConfig) return;
+  const payload = {
+    ...state.discoveryConfig,
+    enable_simplify: $("cfg-simplify").checked,
+    enable_remotive: $("cfg-remotive").checked,
+    enable_arbeitnow: $("cfg-arbeitnow").checked,
+    enable_watchlist: $("cfg-watchlist").checked,
+    enable_github_repos: $("cfg-github-repos").checked,
+    include_all_regions: $("cfg-include-all").checked,
+    internship_only: $("cfg-intern-only").checked,
+  };
+  try {
+    const saved = await apiFetch("/api/discovery/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    state.discoveryConfig = saved;
+    renderWatchlistChips();
+    renderGithubRepoChips();
+    showToast("Saved discovery sources & watchlist!");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function syncFeed() {
+  const btn = $("btn-sync-feed");
+  btn.disabled = true;
+  btn.textContent = "Syncing Sources...";
+  try {
+    const summary = await apiFetch("/api/discovery/sync", { method: "POST" });
+    const bar = $("feed-sync-summary");
+    bar.innerHTML = "";
+    const head = document.createElement("strong");
+    head.style.color = "#e5e7eb";
+    head.textContent = `Synced ${summary.total_kept} matching internships (${summary.new_jobs} new, ${summary.updated_jobs} updated) from ${summary.total_fetched} scanned`;
+    bar.appendChild(head);
+    const activeSources = (summary.sources || []).filter((s) => s.kept > 0 || s.error);
+    activeSources.slice(0, 14).forEach((s) => {
+      const pill = document.createElement("span");
+      pill.className = s.error ? "region-pill" : "region-pill region-remote";
+      pill.textContent = s.error ? `${s.source}: err` : `${s.source}: ${s.kept}`;
+      bar.appendChild(pill);
+    });
+    bar.classList.remove("hidden");
+    await loadDiscoveryJobs();
+    showToast(`Feed updated — ${summary.new_jobs} new internships found!`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Refresh Feed";
+  }
+}
+
+async function deepScoreFeed() {
+  const btn = $("btn-deep-score");
+  btn.disabled = true;
+  btn.textContent = "Deep Scoring...";
+  try {
+    const demoMode = !state.geminiConfigured || $("input-demo-mode").checked;
+    const updated = await apiFetch("/api/discovery/deep-score", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ top_n: 8, demo_mode: demoMode }),
+    });
+    await loadDiscoveryJobs();
+    showToast(`AI deep-scored ${updated.length} internships!`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "AI Deep Score Top 8";
+  }
+}
+
+async function loadDiscoveryJobs() {
+  const params = new URLSearchParams();
+  if (state.feedRegion !== "all") params.set("region", state.feedRegion);
+  if (state.feedTrack !== "all") params.set("track", state.feedTrack);
+  if (state.feedStatus) params.set("status", state.feedStatus);
+  if (state.feedSearch.trim()) params.set("q", state.feedSearch.trim());
+  const data = await apiFetch(`/api/discovery/jobs?${params.toString()}`);
+  state.feedJobs = data.jobs || [];
+  const counts = data.counts || {};
+  $("feed-count-pill").textContent = String(counts.active ?? state.feedJobs.length);
+  renderFeedJobs(state.feedJobs);
+}
+
+function formatSourceLabel(source) {
+  const map = {
+    simplify2027: "Simplify 2027",
+    remotive: "Remotive",
+    arbeitnow: "Arbeitnow",
+    "github:jobright_swe": "Jobright SWE",
+    "github:jobright_data_ai": "Jobright Data/AI",
+    "github:egypt_guide": "Egypt Guide",
+    "github:speedyapply_ai_intl": "SpeedyApply AI (Intl)",
+    "github:speedyapply_swe_intl": "SpeedyApply SWE (Intl)",
+    "github:speedyapply_ai_us": "SpeedyApply AI (US)",
+    "github:speedyapply_swe_us": "SpeedyApply SWE (US)",
+    "github:vanshb03_2027": "Vansh 2027",
+  };
+  if (map[source]) return map[source];
+  if (source && source.includes(":")) {
+    const [prefix, slug] = source.split(":", 2);
+    return `${prefix.charAt(0).toUpperCase() + prefix.slice(1)} · ${slug}`;
+  }
+  return source || "Unknown";
+}
+
+function formatDateOrFallback(isoStr) {
+  if (!isoStr) return "Date unlisted";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function buildLinkStatusBadge(linkStatus) {
+  const span = document.createElement("span");
+  if (linkStatus === "live") {
+    span.className = "link-pill link-pill-live";
+    span.textContent = "Live ✓";
+  } else if (linkStatus === "closed") {
+    span.className = "link-pill link-pill-closed";
+    span.textContent = "Expired ✕";
+  } else if (linkStatus === "unknown") {
+    span.className = "link-pill link-pill-unknown";
+    span.textContent = "Unverified";
+  } else {
+    span.className = "link-pill";
+    span.textContent = "Unchecked";
+  }
+  return span;
+}
+
+function getScoreBadgeInfo(job) {
+  const hasAi = job.ai_score !== null && job.ai_score !== undefined;
+  if (job.feed_status === "tailored" && hasAi) {
+    return { value: job.ai_score, label: "Tailored", isAi: true, title: "Synced from your tailored CV match score" };
+  }
+  if (hasAi) {
+    return { value: job.ai_score, label: "AI Fit", isAi: true, title: "Scored by Gemini against your Master Profile" };
+  }
+  return {
+    value: job.local_score,
+    label: "Est.",
+    isAi: false,
+    title: "Quick local heuristic estimate (click AI Deep Score or Tailor for exact score)",
+  };
+}
+
+async function verifyFeedLinks() {
+  const btn = $("btn-verify-links");
+  btn.disabled = true;
+  btn.textContent = "Checking Links...";
+  try {
+    const res = await apiFetch("/api/discovery/verify-links", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ limit: 25 }),
+    });
+    await loadDiscoveryJobs();
+    showToast(`Checked ${res.checked} links: ${res.live} live, ${res.closed} expired hidden, ${res.unknown} unverified.`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Verify Links";
+  }
+}
+
+function openJobDetailModal(job) {
+  state.activeModalJobId = job.id;
+  $("modal-job-company").textContent = job.company;
+  $("modal-job-title").textContent = job.role_title;
+
+  const meta = $("modal-job-meta");
+  meta.innerHTML = "";
+  const srcBadge = document.createElement("span");
+  srcBadge.className = "source-badge";
+  srcBadge.textContent = formatSourceLabel(job.source);
+  meta.appendChild(srcBadge);
+
+  const locSpan = document.createElement("span");
+  locSpan.textContent = `📍 ${job.location || "Unspecified"}`;
+  meta.appendChild(locSpan);
+
+  const dateSpan = document.createElement("span");
+  dateSpan.textContent = `🗓 Posted: ${formatDateOrFallback(job.posted_at)}`;
+  meta.appendChild(dateSpan);
+
+  if (job.sponsorship) {
+    const sp = document.createElement("span");
+    sp.className = "region-pill";
+    sp.textContent = job.sponsorship;
+    meta.appendChild(sp);
+  }
+  meta.appendChild(buildLinkStatusBadge(job.link_status));
+
+  const scoreInfo = getScoreBadgeInfo(job);
+  $("modal-job-score-val").textContent = `${scoreInfo.value}%`;
+  $("modal-job-score-lbl").textContent = scoreInfo.label;
+  $("modal-job-score-badge").className = scoreInfo.isAi ? "job-score-badge ai-scored" : "job-score-badge";
+  $("modal-job-score-badge").title = scoreInfo.title;
+  $("modal-job-verdict").textContent =
+    job.ai_verdict ||
+    "Quick local estimate based on title and cached description. Click 'Fetch Full JD & Check Link' or 'AI Deep Score Top 8' for deeper analysis.";
+
+  const matchedEl = $("modal-job-matched");
+  matchedEl.innerHTML = "";
+  (job.matched_skills?.length ? job.matched_skills : ["None extracted yet"]).forEach((s) => {
+    const p = document.createElement("span");
+    p.className = "skill-pill pill-match";
+    p.textContent = s;
+    matchedEl.appendChild(p);
+  });
+
+  const missingEl = $("modal-job-missing");
+  missingEl.innerHTML = "";
+  (job.missing_skills?.length ? job.missing_skills : ["No gaps extracted yet"]).forEach((s) => {
+    const p = document.createElement("span");
+    p.className = "skill-pill pill-miss";
+    p.textContent = s;
+    missingEl.appendChild(p);
+  });
+
+  $("modal-job-desc").textContent =
+    job.description || "No description cached yet. Click 'Fetch Full JD & Check Link' above.";
+
+  const urlEl = $("modal-job-url");
+  urlEl.href = job.job_url || "#";
+  urlEl.textContent = job.job_url || "No URL";
+
+  const openEl = $("btn-modal-open");
+  openEl.href = job.job_url || "#";
+  openEl.classList.toggle("hidden", !job.job_url);
+
+  $("btn-modal-tailor").onclick = async () => {
+    closeJobDetailModal();
+    await triggerOneClickTailor(job);
+  };
+  $("btn-modal-load-form").onclick = () => {
+    closeJobDetailModal();
+    loadJobIntoTailorForm(job);
+  };
+  const isSaved = job.feed_status === "saved";
+  $("btn-modal-save").textContent = isSaved ? "Saved ★" : "Save ☆";
+  $("btn-modal-save").onclick = async () => {
+    const updated = await apiFetch(`/api/discovery/jobs/${job.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ feed_status: isSaved ? "new" : "saved" }),
+    });
+    await loadDiscoveryJobs();
+    openJobDetailModal(updated);
+  };
+  $("btn-modal-dismiss").onclick = async () => {
+    await apiFetch(`/api/discovery/jobs/${job.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ feed_status: "dismissed" }),
+    });
+    closeJobDetailModal();
+    await loadDiscoveryJobs();
+  };
+
+  $("job-detail-modal").classList.remove("hidden");
+}
+
+function closeJobDetailModal() {
+  state.activeModalJobId = null;
+  $("job-detail-modal").classList.add("hidden");
+}
+
+async function fetchModalJobDetails() {
+  if (!state.activeModalJobId) return;
+  const btn = $("btn-modal-fetch-jd");
+  btn.disabled = true;
+  btn.textContent = "Fetching...";
+  try {
+    const updated = await apiFetch(`/api/discovery/jobs/${state.activeModalJobId}/fetch-details`, {
+      method: "POST",
+    });
+    await loadDiscoveryJobs();
+    openJobDetailModal(updated);
+    if (updated.link_status === "closed") {
+      showToast("This posting appears closed/expired and is now hidden from the active feed.", true);
+    } else if (updated.link_status === "live") {
+      showToast("Verified live link & updated full job description!");
+    } else {
+      showToast("Site blocked automated check — click Open Posting to inspect in browser.", true);
+    }
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Fetch Full JD & Check Link";
+  }
+}
+
+async function triggerOneClickTailor(job, btnEl = null) {
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Tailoring...";
+  }
+  try {
+    const demoMode = !state.geminiConfigured || $("input-demo-mode").checked;
+    const record = await apiFetch(`/api/discovery/jobs/${job.id}/tailor`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ track: "auto", demo_mode: demoMode }),
+    });
+    renderTailorResult(record);
+    await Promise.all([loadDiscoveryJobs(), loadApplications(), refreshStats()]);
+    switchTab("tailor");
+    showToast(`Tailored resume ready for ${job.company}! (${record.match_score}% match)`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = job.feed_status === "tailored" ? "Tailor Again" : "1-Click Tailor";
+    }
+  }
+}
+
+function loadJobIntoTailorForm(job) {
+  $("input-company").value = job.company;
+  $("input-role").value = job.role_title;
+  $("input-url").value = job.job_url || "";
+  $("input-jd").value = job.description || `${job.company} — ${job.role_title} (${job.location})`;
+  $("input-track").value =
+    job.track === "AI / ML / Data Science" || job.track === "Backend SWE" ? job.track : "auto";
+  switchTab("tailor");
+  showToast(`Loaded ${job.company} into Tailor form`);
+}
+
+function renderFeedJobs(jobs) {
+  const root = $("feed-jobs-list");
+  root.innerHTML = "";
+  if (!jobs.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.style.gridColumn = "1 / -1";
+    empty.innerHTML =
+      `<div class="empty-icon">⌕</div>` +
+      `<h3>No internships match this view yet</h3>` +
+      `<p>Click <strong>Refresh Feed</strong> to pull fresh Remote &amp; Egypt internships from SimplifyJobs, Jobright, SpeedyApply, Egypt Guide, Remotive, Arbeitnow, and your ATS watchlist.</p>`;
+    root.appendChild(empty);
+    return;
+  }
+
+  jobs.forEach((job) => {
+    const card = document.createElement("article");
+    card.className = "job-card";
+
+    const top = document.createElement("div");
+    top.className = "job-card-top";
+
+    const info = document.createElement("div");
+    const comp = document.createElement("div");
+    comp.className = "job-company";
+    comp.textContent = job.company;
+
+    const title = document.createElement("h3");
+    title.className = "job-title";
+    title.textContent = job.role_title;
+
+    const meta = document.createElement("div");
+    meta.className = "job-meta";
+    meta.textContent = `${job.location || "Unspecified"} · ${job.track}`;
+
+    const metaRow = document.createElement("div");
+    metaRow.className = "job-meta-row";
+    const srcBadge = document.createElement("span");
+    srcBadge.className = "source-badge";
+    srcBadge.textContent = formatSourceLabel(job.source);
+    const dateSpan = document.createElement("span");
+    dateSpan.textContent = `Posted: ${formatDateOrFallback(job.posted_at)}`;
+    metaRow.append(srcBadge, dateSpan, buildLinkStatusBadge(job.link_status));
+    if (job.sponsorship) {
+      const sp = document.createElement("span");
+      sp.className = "region-pill";
+      sp.textContent = job.sponsorship;
+      metaRow.appendChild(sp);
+    }
+
+    info.append(comp, title, meta, metaRow);
+
+    const scoreInfo = getScoreBadgeInfo(job);
+    const scoreBox = document.createElement("div");
+    scoreBox.className = scoreInfo.isAi ? "job-score-badge ai-scored" : "job-score-badge";
+    scoreBox.title = scoreInfo.title;
+    const scoreVal = document.createElement("strong");
+    scoreVal.textContent = `${scoreInfo.value}%`;
+    const scoreLbl = document.createElement("span");
+    scoreLbl.textContent = scoreInfo.label;
+    scoreBox.append(scoreVal, scoreLbl);
+
+    top.append(info, scoreBox);
+
+    const pills = document.createElement("div");
+    pills.className = "pill-wrap";
+    (job.region_tags || []).forEach((tag) => {
+      const rp = document.createElement("span");
+      rp.className =
+        tag === "egypt" || tag === "mena"
+          ? "region-pill region-egypt"
+          : tag === "remote"
+          ? "region-pill region-remote"
+          : "region-pill";
+      rp.textContent = tag.toUpperCase();
+      pills.appendChild(rp);
+    });
+    (job.matched_skills || []).slice(0, 4).forEach((s) => {
+      const sp = document.createElement("span");
+      sp.className = "skill-pill pill-match";
+      sp.textContent = s;
+      pills.appendChild(sp);
+    });
+    (job.missing_skills || []).slice(0, 3).forEach((s) => {
+      const mp = document.createElement("span");
+      mp.className = "skill-pill pill-miss";
+      mp.textContent = `- ${s}`;
+      pills.appendChild(mp);
+    });
+
+    card.append(top, pills);
+
+    if (job.description) {
+      const snippet = document.createElement("p");
+      snippet.className = "job-desc-snippet";
+      snippet.textContent = job.description;
+      card.appendChild(snippet);
+    }
+
+    if (job.ai_verdict) {
+      const verdict = document.createElement("div");
+      verdict.className = "job-verdict";
+      verdict.textContent = job.ai_verdict;
+      card.appendChild(verdict);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "job-actions";
+
+    const detailsBtn = document.createElement("button");
+    detailsBtn.type = "button";
+    detailsBtn.className = "btn btn-secondary btn-sm";
+    detailsBtn.textContent = "Details";
+    detailsBtn.onclick = () => openJobDetailModal(job);
+
+    const tailorBtn = document.createElement("button");
+    tailorBtn.type = "button";
+    tailorBtn.className = "btn btn-primary btn-sm";
+    tailorBtn.textContent = job.feed_status === "tailored" ? "Tailor Again" : "1-Click Tailor";
+    tailorBtn.onclick = () => triggerOneClickTailor(job, tailorBtn);
+
+    const loadFormBtn = document.createElement("button");
+    loadFormBtn.type = "button";
+    loadFormBtn.className = "btn btn-ghost btn-sm";
+    loadFormBtn.textContent = "Load in Form";
+    loadFormBtn.onclick = () => loadJobIntoTailorForm(job);
+
+    actions.append(detailsBtn, tailorBtn, loadFormBtn);
+
+    if (job.job_url) {
+      const openLink = document.createElement("a");
+      openLink.className = "btn btn-ghost btn-sm";
+      openLink.href = job.job_url;
+      openLink.target = "_blank";
+      openLink.rel = "noopener";
+      openLink.textContent = "Open ↗";
+      actions.appendChild(openLink);
+    }
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "btn btn-ghost btn-sm";
+    const isSaved = job.feed_status === "saved";
+    saveBtn.textContent = isSaved ? "Saved ★" : "Save ☆";
+    saveBtn.onclick = async () => {
+      await apiFetch(`/api/discovery/jobs/${job.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ feed_status: isSaved ? "new" : "saved" }),
+      });
+      await loadDiscoveryJobs();
+    };
+    actions.appendChild(saveBtn);
+
+    if (job.feed_status !== "dismissed") {
+      const dismissBtn = document.createElement("button");
+      dismissBtn.type = "button";
+      dismissBtn.className = "btn btn-danger btn-sm";
+      dismissBtn.textContent = "Dismiss";
+      dismissBtn.onclick = async () => {
+        await apiFetch(`/api/discovery/jobs/${job.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ feed_status: "dismissed" }),
+        });
+        await loadDiscoveryJobs();
+      };
+      actions.appendChild(dismissBtn);
+    }
+
+    card.appendChild(actions);
+    root.appendChild(card);
+  });
 }
 
 async function init() {
   wireEvents();
   try {
-    await Promise.all([loadProfile(), loadApplications(), refreshStats()]);
+    await Promise.all([
+      loadProfile(),
+      loadApplications(),
+      refreshStats(),
+      loadDiscoveryConfig(),
+      loadDiscoveryJobs(),
+    ]);
   } catch (err) {
     showToast(err.message, true);
   }
