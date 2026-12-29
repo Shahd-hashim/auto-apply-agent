@@ -5,5 +5,7 @@ __pycache__/
 .env
 data/applications.db
 data/master_profile.json
+data/discovery_config.json
 data/resumes/*.pdf
 .pytest_cache/
+.vscode/
