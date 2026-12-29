@@ -33,6 +33,7 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(config, "DATA_DIR", data_dir)
     monkeypatch.setattr(config, "RESUMES_DIR", resumes_dir)
     monkeypatch.setattr(config, "PROFILE_PATH", data_dir / "master_profile.json")
+    monkeypatch.setattr(config, "DISCOVERY_CONFIG_PATH", data_dir / "discovery_config.json")
     monkeypatch.setattr(config, "DB_PATH", data_dir / "applications.db")
 
     storage.init_db()
