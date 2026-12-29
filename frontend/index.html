@@ -21,6 +21,9 @@
         <button class="tab-btn active" data-tab="tailor" role="tab" aria-selected="true">
           Tailor &amp; Apply
         </button>
+        <button class="tab-btn" data-tab="feed" role="tab" aria-selected="false">
+          Job Feed <span id="feed-count-pill" class="count-pill">0</span>
+        </button>
         <button class="tab-btn" data-tab="profile" role="tab" aria-selected="false">
           Master Profile
         </button>
@@ -177,7 +180,138 @@
       </div>
     </section>
 
-    <!-- TAB 2: MASTER PROFILE -->
+    <!-- TAB 2: JOB FEED (STAGE 2 DISCOVERY) -->
+    <section id="tab-feed" class="tab-panel">
+      <div class="stack">
+        <div class="card profile-banner">
+          <div>
+            <h2>Internship Discovery Feed</h2>
+            <p class="muted small">
+              Live AI/ML &amp; Backend SWE internships prioritized for <strong>Remote / Worldwide</strong>
+              and <strong>Egypt / MENA</strong>. Scored instantly against your Master Profile.
+            </p>
+          </div>
+          <div class="banner-actions">
+            <button type="button" id="btn-toggle-sources" class="btn btn-secondary">
+              Sources &amp; Watchlist
+            </button>
+            <button type="button" id="btn-verify-links" class="btn btn-secondary">
+              Verify Links
+            </button>
+            <button type="button" id="btn-deep-score" class="btn btn-emerald">
+              AI Deep Score Top 8
+            </button>
+            <button type="button" id="btn-sync-feed" class="btn btn-primary">
+              Refresh Feed
+            </button>
+          </div>
+        </div>
+
+        <div id="feed-sync-summary" class="sync-summary hidden"></div>
+
+        <div id="feed-sources-panel" class="card stack hidden">
+          <div class="subcard-head">
+            <h3>Sources &amp; ATS Company Watchlist</h3>
+            <button type="button" id="btn-save-sources" class="btn btn-primary btn-sm">
+              Save Sources &amp; Watchlist
+            </button>
+          </div>
+
+          <div class="sources-grid">
+            <label class="checkbox-row">
+              <input id="cfg-simplify" type="checkbox" />
+              <span>SimplifyJobs Summer 2027</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-remotive" type="checkbox" />
+              <span>Remotive (Remote Worldwide)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-arbeitnow" type="checkbox" />
+              <span>Arbeitnow (Remote / EU)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-watchlist" type="checkbox" />
+              <span>ATS Company Watchlist (Greenhouse / Lever / Ashby / Workable)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-github-repos" type="checkbox" />
+              <span>Curated GitHub Repos (Jobright, SpeedyApply, Vansh, Egypt Guide)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-include-all" type="checkbox" />
+              <span>Include All Global Regions (US/EU non-remote)</span>
+            </label>
+            <label class="checkbox-row">
+              <input id="cfg-intern-only" type="checkbox" />
+              <span>Internships &amp; Student Roles Only</span>
+            </label>
+          </div>
+
+          <div class="subcard stack">
+            <h4>Add Company to Watchlist</h4>
+            <div class="watchlist-add-row">
+              <select id="wl-provider">
+                <option value="greenhouse">Greenhouse</option>
+                <option value="lever">Lever</option>
+                <option value="ashby">Ashby</option>
+                <option value="workable">Workable</option>
+              </select>
+              <input id="wl-name" type="text" placeholder="Company Name (e.g. Swvl)" />
+              <input id="wl-slug" type="text" placeholder="Board Slug (e.g. swvl)" />
+              <input id="wl-region" type="text" placeholder="Region Hint (e.g. Egypt)" />
+              <button type="button" id="btn-add-wl" class="btn btn-secondary">+ Add</button>
+            </div>
+            <div id="wl-list" class="watchlist-wrap"></div>
+          </div>
+
+          <div class="subcard stack">
+            <h4>Curated GitHub Internship Repos</h4>
+            <div class="watchlist-add-row" style="grid-template-columns: 1.2fr 2fr 1fr auto;">
+              <input id="gh-repo-name" type="text" placeholder="Repo Name (e.g. EU Internships)" />
+              <input id="gh-repo-url" type="url" placeholder="Raw README.md URL (https://raw.githubusercontent.com/...)" />
+              <input id="gh-repo-region" type="text" placeholder="Region Hint (e.g. Egypt)" />
+              <button type="button" id="btn-add-gh-repo" class="btn btn-secondary">+ Add Repo</button>
+            </div>
+            <div id="gh-repo-list" class="watchlist-wrap"></div>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="feed-controls">
+            <input id="feed-search" type="search" placeholder="Search company, role, location, or keyword..." />
+            <select id="feed-track" class="feed-select">
+              <option value="all">All Tracks</option>
+              <option value="AI / ML / Data Science">AI / ML / Data Science</option>
+              <option value="Backend SWE">Backend SWE</option>
+              <option value="AI / ML + Backend">AI / ML + Backend</option>
+              <option value="Software Engineering">Software Engineering</option>
+            </select>
+          </div>
+
+          <div class="feed-pills-row">
+            <div class="filter-pills" id="feed-region-filters">
+              <button class="pill-btn active" data-region="all">All Regions</button>
+              <button class="pill-btn" data-region="egypt">Egypt</button>
+              <button class="pill-btn" data-region="remote">Remote</button>
+              <button class="pill-btn" data-region="mena">MENA</button>
+              <button class="pill-btn" data-region="europe">Europe</button>
+              <button class="pill-btn" data-region="us">US</button>
+            </div>
+            <div class="filter-pills" id="feed-status-filters">
+              <button class="pill-btn active" data-status="active">Active</button>
+              <button class="pill-btn" data-status="saved">Saved ★</button>
+              <button class="pill-btn" data-status="tailored">Tailored ✓</button>
+              <button class="pill-btn" data-status="dismissed">Dismissed</button>
+            </div>
+          </div>
+
+          <div id="feed-jobs-list" class="feed-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MASTER PROFILE -->
     <section id="tab-profile" class="tab-panel">
       <div class="stack">
         <div class="card profile-banner">
@@ -325,6 +459,61 @@
       </div>
     </section>
   </main>
+
+  <div id="job-detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-job-title">
+    <div class="modal-card stack">
+      <div class="modal-header">
+        <div>
+          <div id="modal-job-company" class="job-company">Company</div>
+          <h2 id="modal-job-title">Role Title</h2>
+          <div id="modal-job-meta" class="job-meta-row"></div>
+        </div>
+        <button type="button" id="btn-close-job-modal" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
+      </div>
+
+      <div id="modal-job-score-row" class="modal-score-row">
+        <div id="modal-job-score-badge" class="job-score-badge">
+          <strong id="modal-job-score-val">--%</strong>
+          <span id="modal-job-score-lbl">Est.</span>
+        </div>
+        <div id="modal-job-verdict" class="muted small" style="flex: 1;"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="subcard">
+          <h4>Matched Skills</h4>
+          <div id="modal-job-matched" class="pill-wrap"></div>
+        </div>
+        <div class="subcard">
+          <h4>Missing / Gaps</h4>
+          <div id="modal-job-missing" class="pill-wrap"></div>
+        </div>
+      </div>
+
+      <div class="subcard stack">
+        <div class="subcard-head">
+          <h4>Job Description</h4>
+          <button type="button" id="btn-modal-fetch-jd" class="btn btn-secondary btn-sm">
+            Fetch Full JD &amp; Check Link
+          </button>
+        </div>
+        <pre id="modal-job-desc" class="modal-desc-block"></pre>
+      </div>
+
+      <div class="modal-url-row">
+        <span class="muted small">Source URL:</span>
+        <a id="modal-job-url" href="#" target="_blank" rel="noopener" class="modal-url-link"></a>
+      </div>
+
+      <div class="actions-row">
+        <button type="button" id="btn-modal-tailor" class="btn btn-primary">1-Click Tailor</button>
+        <button type="button" id="btn-modal-load-form" class="btn btn-secondary">Load in Form</button>
+        <a id="btn-modal-open" href="#" target="_blank" rel="noopener" class="btn btn-ghost">Open Posting ↗</a>
+        <button type="button" id="btn-modal-save" class="btn btn-ghost">Save ☆</button>
+        <button type="button" id="btn-modal-dismiss" class="btn btn-danger">Dismiss</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast hidden" role="status"></div>
   <script src="/static/app.js"></script>
