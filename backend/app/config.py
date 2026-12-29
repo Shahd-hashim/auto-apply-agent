@@ -14,6 +14,7 @@ DATA_DIR = ROOT_DIR / "data"
 RESUMES_DIR = DATA_DIR / "resumes"
 SAMPLE_PROFILE_PATH = DATA_DIR / "master_profile.sample.json"
 PROFILE_PATH = DATA_DIR / "master_profile.json"
+DISCOVERY_CONFIG_PATH = DATA_DIR / "discovery_config.json"
 DB_PATH = DATA_DIR / "applications.db"
 
 load_dotenv(ROOT_DIR / ".env", override=True)

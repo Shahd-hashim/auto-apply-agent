@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config
-from .routers import applications, profile, tailor
+from .routers import applications, discovery, profile, tailor
 from .services import pdf_renderer, storage
 
 
@@ -19,12 +19,13 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="InternApply AI",
-    description="AI/ML & Backend SWE Internship Resume Tailor and Tracker",
-    version="0.1.0",
+    description="AI/ML & Backend SWE Internship Discovery, Resume Tailor, and Tracker",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
 app.include_router(profile.router)
+app.include_router(discovery.router)
 app.include_router(tailor.router)
 app.include_router(applications.router)
 

@@ -9,6 +9,9 @@ from google.genai import types
 
 from .. import config
 from ..schemas import (
+    DiscoveredJob,
+    JobDeepScoreBatch,
+    JobDeepScoreItem,
     MasterProfile,
     ScreeningAnswer,
     SkillCategory,
@@ -39,6 +42,12 @@ CRITICAL ANTI-HALLUCINATION RULES:
    - "Why are you interested in this internship?"
    - "Tell us about a technical project or system you built that relates to this role."
    - "Which technical skills and experiences make you a strong fit?"
+
+SCORING RUBRIC FOR match_score (be calibrated and avoid defaulting to round numbers like 85):
+- 0-40: Poor fit (wrong degree/PhD-only requirement or largely mismatched tech stack)
+- 41-64: Partial fit (some overlapping fundamentals, several required technologies missing)
+- 65-80: Solid/strong fit (matches core language/track and several required tools)
+- 81-95: Exceptional fit (near-complete stack, track, and real project alignment)
 """
 
 
@@ -344,3 +353,98 @@ def build_demo_tailor_result(
         cover_note=cover_note,
         screening_answers=screening_answers,
     )
+
+
+# --- Stage 2: Batched AI Deep Scoring ---
+
+DEEP_SCORE_SYSTEM_PROMPT = """You are a technical internship recruiter evaluating how strongly a student's MasterProfile matches each internship posting.
+
+Rules:
+1. Return one JobDeepScoreItem for EVERY job_id provided, preserving the exact job_id.
+2. Score strictly based on factual overlap with the candidate's real MasterProfile (0-100). Be realistic and differentiated across jobs.
+3. Keep `verdict` concise (1-2 sentences explaining why this role is or is not a strong fit, referencing real candidate skills/projects).
+4. List only honest `matched_skills` present in MasterProfile and real gaps in `missing_skills`.
+
+SCORING RUBRIC FOR ai_score (be calibrated and avoid defaulting to round numbers like 85):
+- 0-40: Poor fit (wrong degree/PhD-only requirement or largely mismatched tech stack)
+- 41-64: Partial fit (some overlapping fundamentals, several required technologies missing)
+- 65-80: Solid/strong fit (matches core language/track and several required tools)
+- 81-95: Exceptional fit (near-complete stack, track, and real project alignment)
+"""
+
+
+def deep_score_jobs(
+    *,
+    profile: MasterProfile,
+    jobs: list[DiscoveredJob],
+) -> JobDeepScoreBatch:
+    """Batch-score up to 15 discovered internships in a single Gemini call."""
+    if not jobs:
+        return JobDeepScoreBatch(scores=[])
+    client = _get_client()
+
+    compact_profile = {
+        "target_tracks": profile.target_tracks,
+        "summary": profile.summary,
+        "skills": [f"{c.category}: {', '.join(c.items)}" for c in profile.skills],
+        "education": [f"{e.degree} at {e.institution} ({e.graduation})" for e in profile.education],
+        "experience": [f"{e.role} at {e.company}: {' '.join(e.bullets[:2])}" for e in profile.experience[:3]],
+        "projects": [f"{p.name} ({', '.join(p.tech_stack)}): {' '.join(p.bullets[:1])}" for p in profile.projects[:4]],
+    }
+    compact_jobs = [
+        (
+            f"- job_id: {j.id}\n"
+            f"  company: {j.company}\n"
+            f"  role_title: {j.role_title}\n"
+            f"  location: {j.location} (remote={j.is_remote})\n"
+            f"  track: {j.track}\n"
+            f"  snippet: {(j.description or '')[:700]}"
+        )
+        for j in jobs[:15]
+    ]
+
+    prompt = (
+        f"--- CANDIDATE PROFILE SUMMARY ---\n{compact_profile}\n\n"
+        f"--- INTERNSHIP POSTINGS ({len(compact_jobs)}) ---\n" + "\n\n".join(compact_jobs)
+    )
+    response = _generate_with_fallback(
+        client,
+        contents=prompt,
+        gen_config=types.GenerateContentConfig(
+            system_instruction=DEEP_SCORE_SYSTEM_PROMPT,
+            response_mime_type="application/json",
+            response_schema=JobDeepScoreBatch,
+            temperature=0.15,
+        ),
+    )
+    if response.parsed is not None and isinstance(response.parsed, JobDeepScoreBatch):
+        return response.parsed
+    if response.text:
+        return JobDeepScoreBatch.model_validate_json(response.text)
+    raise RuntimeError("Gemini returned an empty response during deep scoring.")
+
+
+def build_demo_deep_scores(
+    *,
+    profile: MasterProfile,
+    jobs: list[DiscoveredJob],
+) -> JobDeepScoreBatch:
+    """Offline heuristic deep-score verdicts for Demo Mode testing."""
+    items: list[JobDeepScoreItem] = []
+    for job in jobs[:15]:
+        boosted = min(97, max(35, job.local_score + (3 if job.is_remote or "egypt" in job.region_tags else 0)))
+        skills_note = (
+            f"Matches {', '.join(job.matched_skills[:4])}"
+            if job.matched_skills
+            else f"Aligns with your {job.track} track"
+        )
+        items.append(
+            JobDeepScoreItem(
+                job_id=job.id,
+                ai_score=boosted,
+                verdict=f"Demo AI verdict: {skills_note} for {job.company}'s {job.role_title}.",
+                matched_skills=job.matched_skills,
+                missing_skills=job.missing_skills,
+            )
+        )
+    return JobDeepScoreBatch(scores=items)
