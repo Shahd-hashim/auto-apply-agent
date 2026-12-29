@@ -29,9 +29,8 @@ async def fetch_job(payload: FetchJobRequest) -> dict[str, str]:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.post("/tailor", response_model=ApplicationRecord)
-def tailor_resume(payload: TailorRequest) -> ApplicationRecord:
-    """Tailor a resume from MasterProfile, compile PDF, and persist in tracker."""
+def execute_tailor_and_save(payload: TailorRequest) -> ApplicationRecord:
+    """Run tailoring (Gemini or Demo Mode), compile PDF, and persist in tracker."""
     profile = storage.load_profile()
 
     if payload.demo_mode:
@@ -76,7 +75,7 @@ def tailor_resume(payload: TailorRequest) -> ApplicationRecord:
         pdf_filename = ""
         notes = f"PDF generation warning: {exc}"
 
-    return storage.create_application(
+    record = storage.create_application(
         app_id=app_id,
         company=payload.company,
         role_title=payload.role_title,
@@ -87,3 +86,28 @@ def tailor_resume(payload: TailorRequest) -> ApplicationRecord:
         pdf_filename=pdf_filename,
         notes=notes,
     )
+
+    # Keep discovered feed card score and status consistent with the tailored result
+    matched_job = storage.find_discovered_job_by_url_or_title(
+        payload.job_url,
+        payload.company,
+        payload.role_title,
+    )
+    if matched_job is not None:
+        storage.update_discovered_job(
+            matched_job.id,
+            ai_score=record.match_score,
+            ai_verdict=record.summary_reasoning,
+            matched_skills=record.matched_skills,
+            missing_skills=record.missing_skills,
+            feed_status="tailored",
+            application_id=record.id,
+        )
+
+    return record
+
+
+@router.post("/tailor", response_model=ApplicationRecord)
+def tailor_resume(payload: TailorRequest) -> ApplicationRecord:
+    """Tailor a resume from MasterProfile, compile PDF, and persist in tracker."""
+    return execute_tailor_and_save(payload)

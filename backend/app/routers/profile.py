@@ -4,7 +4,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from .. import config
 from ..schemas import MasterProfile, ProfileResponse
-from ..services import cv_parser, llm, storage
+from ..services import cv_parser, job_discovery, llm, storage
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -24,6 +24,7 @@ def get_profile() -> ProfileResponse:
 def update_profile(profile: MasterProfile) -> ProfileResponse:
     """Validate and save the user's MasterProfile."""
     saved = storage.save_profile(profile)
+    job_discovery.rescore_stored_jobs(saved)
     return ProfileResponse(
         profile=saved,
         is_sample=False,
@@ -59,6 +60,7 @@ async def import_cv(file: UploadFile = File(...)) -> ProfileResponse:
         ) from exc
 
     saved = storage.save_profile(parsed_profile)
+    job_discovery.rescore_stored_jobs(saved)
     return ProfileResponse(
         profile=saved,
         is_sample=False,
